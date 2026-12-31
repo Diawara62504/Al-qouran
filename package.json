@@ -1,0 +1,1 @@
+{"description":"App coranique PWA : mushaf de Médine, versets semblables, mémorisation, interrogations.","name":"al-qouran","private":true,"scripts":{"start":"node server.js","test":"node tests/test-logic.mjs"},"type":"module","version":"1.0.0"}

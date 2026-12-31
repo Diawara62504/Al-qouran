@@ -1,0 +1,448 @@
+/* Al Qouran — mêmes couleurs que la maquette :
+   interface noire, icônes contour blanches, page crème, texte noir. */
+
+/* Un élément caché doit rester caché, même avec display:flex plus bas. */
+[hidden] { display: none !important; }
+
+/* Police du mushaf de Médine (Complexe du Roi Fahd), CDN Quran Foundation. */
+@font-face {
+  font-family: 'UthmanicHafs';
+  src: url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2'),
+       url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf') format('truetype');
+  font-display: swap;
+}
+
+:root {
+  --zoom: 1;              /* taille de l'écriture, réglée par A− / A+ */
+  --bg: #f7f3ea;          /* crème de la page */
+  --ink: #0d0d0d;         /* texte noir plein, comme l'imprimé */
+  --accent: #1a1a1a;      /* boutons principaux sombres */
+  --accent-ink: #ffffff;
+  --accent-soft: #efe9dc;
+  --gold: #a97c1f;
+  --card: #ffffff;
+  --border: #e2dccc;
+  --muted: #6f6a5e;
+  --good: #2e7d32;
+  --bad: #c62828;
+  --diff-bg: #fff3cd;
+  --bar: #0a0a0a;         /* barres et menu noirs */
+  --bar-ink: #f5f2ea;
+  --page-bg: #f7f3ea;     /* page crème, style maquette */
+  --wrap-bg: #efe9dc;     /* fond neutre clair autour de la page */
+}
+body.night {
+  --bg: #161616;
+  --ink: #ece7da;
+  --accent: #ece7da;
+  --accent-ink: #141414;
+  --accent-soft: #242424;
+  --card: #1e1e1e;
+  --border: #333333;
+  --muted: #9a958a;
+  --diff-bg: #3a3216;
+  --page-bg: #1d1a15;
+  --wrap-bg: #111111;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+button { font: inherit; cursor: pointer; }
+svg { width: 22px; height: 22px; flex: 0 0 auto; display: block; }
+
+/* --- Barre du haut noire --- */
+#topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--bar); color: var(--bar-ink);
+  flex: 0 0 auto;
+  min-height: 52px;
+}
+.topbar-left { display: flex; align-items: center; gap: 2px; }
+#topbar button {
+  background: none; border: none; color: var(--bar-ink);
+  padding: 8px; display: flex; align-items: center; gap: 10px;
+  font-size: 17px;
+}
+#topbar .zoom-btn { font-size: 16px; font-weight: 600; padding: 8px 6px; }
+#topbar .zoom-btn:disabled { opacity: 0.35; cursor: default; }
+#burger-btn span { font-size: 17px; }
+
+main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+/* --- Page du mushaf --- */
+#view-mushaf { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#page-wrap {
+  flex: 1 1 auto; min-height: 0;
+  padding: clamp(4px, 1vmin, 10px);
+  display: flex;
+  overflow: auto;                 /* zoom > 100 % : défilement propre */
+  -webkit-overflow-scrolling: touch;
+  background: var(--wrap-bg);   /* fond neutre clair, page détachée en douceur */
+}
+#page {
+  /* Page crème sobre, comme la maquette : fin liseré, ombre douce.
+     Taille calculée par fitPage() selon l'écran : centrée sur desktop,
+     pleine largeur en mobile, texte qui remplit l'espace. */
+  margin: auto;
+  flex: 0 0 auto;
+  width: min(96vw, 620px);
+  height: 100%;
+  padding: clamp(16px, 3.4vmin, 34px) clamp(16px, 4.2vmin, 40px);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page-bg);
+  box-shadow: 0 4px 24px rgba(60, 50, 30, 0.12);
+  font-family: 'UthmanicHafs', 'Traditional Arabic', serif;
+  /* Lettres liées et bien définies : ligatures et crénage actifs,
+     aucun espacement de lettres qui casserait les attaches. */
+  font-kerning: normal;
+  font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;
+  letter-spacing: normal;
+  /* Espacement inter-mots naturel : un word-spacing négatif collait
+     les mots dès que la taille calculée était petite. Les espaces
+     entre mots doivent rester visibles à toute taille. */
+  word-spacing: 0.02em;
+  text-rendering: optimizeLegibility;
+  color: var(--ink);
+  display: flex; flex-direction: column; justify-content: space-between;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Trait des lettres épaissi, comme l'imprimé : la police UthmanicHafs
+   n'existe qu'en une graisse, et la fausse graisse (font-weight)
+   bave sur les diacritiques. Un fin contour proportionnel à la taille
+   (em) donne le trait plein et noir de la référence, net à toute
+   taille et au zoom. Posé sur chaque élément pour que currentColor
+   suive la couleur de chaque fragment de tajwid. */
+#page, #page * {
+  -webkit-text-stroke: 0.016em currentColor;
+}
+/* Pages 1-2 : peu de lignes, texte grand réparti sur toute la hauteur. */
+#page.sparse { justify-content: space-evenly; }
+#page.sparse .mushaf-line.blank { display: none; }
+/* Ligne = vrai texte arabe continu, justifié comme le mushaf imprimé :
+   les mots se suivent avec des espaces normales, la justification
+   répartit l'écart restant. Pas de flex mot à mot (grands trous,
+   enchaînement cassé). text-align-last justifie l'unique ligne. */
+.mushaf-line {
+  display: block;
+  direction: rtl;
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-word;
+  white-space: nowrap;
+  /* Interligne resserré : lignes denses comme la référence,
+     sans que les diacritiques se touchent entre lignes. */
+  line-height: 1.82;
+}
+.mushaf-line.centered { text-align: center; text-align-last: center; }
+/* Mesure de fitPage : justification neutralisée, largeur naturelle. */
+#page.measuring .mushaf-line,
+#page.measuring .basmala { text-align: right; text-align-last: right; }
+.mushaf-line .w { cursor: pointer; }
+/* En-tête de sourate simple et sobre : fin liseré doré sur crème. */
+.surah-header {
+  text-align: center;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: #fbf8f0;
+  color: var(--ink);
+  padding: 0.1em 0.6em;
+  line-height: 1.55;
+}
+body.night .surah-header {
+  background: #24231c;
+  color: var(--ink);
+}
+.basmala {
+  direction: rtl;
+  text-align: center; text-align-last: center;
+  white-space: nowrap; line-height: 1.82; font-size: 1.18em;
+}
+/* Médaillon de fin de verset : grand comme dans l'imprimé (environ la
+   hauteur d'un mot), double contour doré/brun sobre, numéro arabe gras
+   bien visible au centre, aligné sur la ligne du texte. */
+.ayah-end {
+  display: inline-flex; align-items: center; justify-content: center;
+  vertical-align: middle;
+  /* font-size 0.72em × boîte 1.45em ≈ 1.04em du texte : hauteur d'un mot. */
+  width: 1.45em; height: 1.45em;
+  margin: 0 0.08em;
+  font-size: 0.72em; line-height: 1;
+  font-weight: 700;
+  color: #7a5410;
+  background: #fbf8f0;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  /* Second contour intérieur, ornemental mais sobre. */
+  box-shadow: inset 0 0 0 2px #fbf8f0, inset 0 0 0 3.5px var(--gold);
+}
+body.night .ayah-end {
+  background: #24231c;
+  color: #d9b45c;
+  box-shadow: inset 0 0 0 2px #24231c, inset 0 0 0 3.5px var(--gold);
+}
+
+/* Barre du bas noire : chevron, sourate, page, juz', chevron. */
+#page-nav {
+  flex: 0 0 auto;
+  display: grid; grid-template-columns: 56px 1fr 56px; align-items: center;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  background: var(--bar); color: var(--bar-ink);
+  font-size: 16px;
+  min-height: 52px;
+}
+#page-nav button {
+  background: none; border: none; color: var(--bar-ink);
+  padding: 8px; display: flex; justify-content: center;
+}
+#page-info {
+  display: flex; gap: 22px; align-items: baseline; justify-content: center;
+  white-space: nowrap; overflow: hidden;
+}
+#page-info .ar { font-family: 'UthmanicHafs', serif; font-size: 19px; }
+#page-info .pageno { font-weight: 700; font-size: 18px; }
+
+/* Couleurs de tajwid (classes de l'API Quran.com), seulement si activées */
+.tj-ham_wasl, .tj-slnt, .tj-laam_shamsiyah { color: #9e9e9e; }
+.tj-madda_normal { color: #e53935; }
+.tj-madda_permissible, .tj-madda_obligatory, .tj-madda_obligatory_mottasel,
+.tj-madda_obligatory_monfasel { color: #c62828; }
+.tj-madda_necessary { color: #8e0000; }
+.tj-ghunnah, .tj-idgham_ghunnah, .tj-idgham_shafawi { color: #ef6c00; }
+.tj-ikhafa, .tj-ikhafa_shafawi { color: #2e7d32; }
+.tj-idgham_wo_ghunnah, .tj-idgham_mutajanisayn, .tj-idgham_mutaqaribayn { color: #1565c0; }
+.tj-iqlab { color: #6a1b9a; }
+.tj-qalaqah { color: #00838f; }
+
+/* --- Menu burger : tiroir noir depuis la droite, comme la maquette --- */
+#drawer-backdrop, #similar-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 40;
+}
+#drawer {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(360px, 88vw);
+  background: #141414;
+  color: #f5f2ea;
+  z-index: 50;
+  transform: translateX(105%);
+  transition: transform 0.25s ease;
+  overflow-y: auto;
+  padding: 0 0 18px;
+  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.45);
+}
+#drawer.open { transform: translateX(0); }
+#drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px;
+  font-size: 18px; font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  position: sticky; top: 0; background: #141414;
+}
+#drawer-head button {
+  background: none; border: none; color: inherit; padding: 4px;
+  display: flex;
+}
+#drawer-list { list-style: none; margin: 0; padding: 0; }
+#drawer-list li { border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
+#drawer-list li > button,
+#drawer-list li.zoom-row {
+  width: 100%; text-align: left;
+  background: none; border: none; color: inherit;
+  font-size: 18px; padding: 16px 20px;
+  display: flex; justify-content: space-between; align-items: center; gap: 14px;
+}
+#drawer-list li > button:active { background: rgba(255, 255, 255, 0.07); }
+#drawer-list .mi { display: flex; align-items: center; gap: 16px; min-width: 0; }
+#drawer-list .hint { color: #a8a49a; font-size: 14px; white-space: nowrap; }
+.badge {
+  background: #c62828; color: #fff; border-radius: 999px;
+  font-size: 13px; padding: 1px 8px;
+}
+/* Interrupteur on/off, comme la maquette */
+.switch {
+  flex: 0 0 auto; width: 52px; height: 30px; border-radius: 999px;
+  background: #3a3a3a; position: relative; transition: background 0.2s;
+}
+.switch .knob {
+  position: absolute; top: 3px; left: 3px;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: #f5f2ea; transition: left 0.2s;
+}
+button[aria-pressed='true'] .switch { background: #6d6d6d; }
+button[aria-pressed='true'] .switch .knob { left: 25px; }
+/* Taille du texte : − 100 % + */
+.zoom-ctl { display: flex; align-items: center; gap: 12px; }
+.zoom-ctl .zoom-btn {
+  background: none; border: 1px solid rgba(255, 255, 255, 0.35);
+  color: inherit; border-radius: 50%;
+  width: 36px; height: 36px; font-size: 20px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.zoom-ctl .zoom-btn:disabled { opacity: 0.3; cursor: default; }
+#zoom-label { min-width: 58px; text-align: center; font-size: 16px; }
+
+/* --- Panneaux des onglets : crème, cartes blanches, accents sombres/dorés --- */
+#view-panel {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: 16px; max-width: 760px; width: 100%; margin: 0 auto;
+}
+#view-panel h2 { margin: 4px 0 14px; font-size: 22px; }
+#view-panel h3 { margin: 20px 0 8px; font-size: 17px; }
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px; margin-bottom: 12px;
+}
+.ar-text {
+  font-family: 'UthmanicHafs', serif;
+  -webkit-text-stroke: 0.012em currentColor;
+  font-kerning: normal;
+  font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;
+  letter-spacing: normal;
+  font-size: calc(26px * var(--zoom)); line-height: 2;
+  direction: rtl; text-align: right;
+}
+.ref { color: var(--muted); font-size: 14px; }
+.fr-text { color: var(--ink); line-height: 1.55; }
+
+.btn {
+  background: var(--accent); color: var(--accent-ink); border: none;
+  border-radius: 10px; padding: 10px 16px; font-size: 16px;
+}
+.btn.secondary { background: var(--accent-soft); color: var(--ink); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.chip {
+  border: 1.5px solid var(--accent); color: var(--ink);
+  background: none; border-radius: 999px; padding: 7px 14px; font-size: 15px;
+}
+.chip.active { background: var(--accent); color: var(--accent-ink); }
+
+input[type='text'], input[type='number'], select {
+  font: inherit; font-size: 16px;
+  padding: 10px 12px; border: 1.5px solid var(--border);
+  border-radius: 10px; background: var(--card); color: var(--ink);
+  width: 100%;
+}
+label.field { display: block; margin: 12px 0; font-size: 15px; }
+label.field > span { display: block; margin-bottom: 6px; font-weight: 600; }
+
+.list-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; color: var(--ink);
+}
+.list-item .ar { font-family: 'UthmanicHafs', serif; font-size: 20px; }
+.grid-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.grid-nums button {
+  padding: 12px 0; border-radius: 12px; font-size: 17px;
+  border: 1.5px solid var(--border); background: var(--card); color: var(--ink);
+}
+.grid-nums button.active {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+}
+
+.interval-box {
+  background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin: 12px 0;
+  line-height: 1.6;
+}
+
+/* --- Panneau des semblables --- */
+#similar-panel {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  max-width: 760px; margin: 0 auto;
+  max-height: 82dvh; overflow-y: auto;
+  background: var(--bg); color: var(--ink);
+  border-radius: 18px 18px 0 0;
+  z-index: 60; padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.3);
+}
+#similar-panel .head {
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: -14px; background: var(--bg); padding: 10px 0;
+}
+#similar-panel .close { background: none; border: none; font-size: 24px; color: var(--ink); }
+.sim-item { border-bottom: 1px solid var(--border); padding: 10px 0; }
+.sim-item .meta { display: flex; justify-content: space-between; align-items: center; }
+.score { font-weight: 700; color: var(--gold); }
+mark.common { background: #d9e8d0; color: inherit; border-radius: 4px; padding: 0 2px; }
+mark.diff { background: var(--diff-bg); color: inherit; border-radius: 4px; padding: 0 2px; }
+body.night mark.common { background: #2c4423; }
+
+/* --- Interrogation --- */
+.rec-btn {
+  width: 84px; height: 84px; border-radius: 50%;
+  border: none; background: #1a1a1a; color: #f5f2ea;
+  display: flex; align-items: center; justify-content: center;
+  margin: 16px auto;
+}
+.rec-btn svg { width: 36px; height: 36px; }
+.rec-btn.recording { background: #c62828; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); opacity: 0.8; } }
+.big-score { font-size: 40px; font-weight: 800; text-align: center; color: var(--gold); }
+audio { width: 100%; margin: 8px 0; }
+
+/* --- Overlay chargement / erreur --- */
+#overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+#overlay-box { text-align: center; max-width: 420px; }
+#overlay-text { font-size: 18px; line-height: 1.6; }
+#overlay-retry {
+  margin-top: 14px; background: var(--accent); color: var(--accent-ink); border: none;
+  border-radius: 10px; padding: 12px 22px; font-size: 17px;
+}
+
+/* Flèches suivant/précédent : desktop seulement.
+   En mobile, on tourne les pages au doigt (balayage), pas de flèches. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  #page-nav { grid-template-columns: 1fr; }
+  #page-nav button { display: none; }
+}
+
+/* --- Mobile : page bord à bord, écriture bien placée pleine largeur ---
+   Comme la référence : le texte va d'un bord à l'autre, chaque ligne
+   remplit la largeur, lignes régulièrement espacées sur la hauteur. */
+@media (max-width: 768px) {
+  #page-wrap { padding: 0; }
+  #page {
+    border: none; border-radius: 0; box-shadow: none;
+    padding: 14px 12px;
+  }
+  /* En-tête de sourate pleine largeur, en haut. */
+  .surah-header { width: 100%; }
+  .mushaf-line { width: 100%; line-height: 1.72; }
+  /* Lignes courtes justifiées aussi (pages 1-2 comprises) :
+     mots répartis régulièrement, médaillon au bout de la ligne.
+     Seule une ligne très courte reste centrée. */
+  .mushaf-line.centered { text-align: justify; text-align-last: justify; }
+  .mushaf-line.very-short { text-align: center; text-align-last: center; }
+  /* Basmala justifiée sur toute la largeur, pas flottante au centre. */
+  .basmala { text-align: justify; text-align-last: justify; text-justify: inter-word; line-height: 1.72; }
+  /* Pages 1-2 : en-tête en haut, dernière ligne en bas,
+     espacements verticaux réguliers, aucun grand vide. */
+  #page.sparse { justify-content: space-between; }
+}
+
+/* --- Petit écran : rien ne déborde --- */
+@media (max-width: 420px) {
+  #drawer-list .hint { display: none; }
+  #translation-hint, #bookmark-hint { display: inline; }
+  #drawer-list li > button, #drawer-list li.zoom-row { padding: 15px 16px; font-size: 17px; }
+  #page-info { gap: 14px; }
+  #topbar .zoom-btn { padding: 8px 4px; }
+}
