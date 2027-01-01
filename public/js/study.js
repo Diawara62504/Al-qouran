@@ -1,7 +1,7 @@
 // Mémorisation, révisions et interrogation orale.
 
 import {
-  ALIASES, JUZ_NAMES, correctRecitation, hizbInterval, hizbsOfJuz,
+  ALIASES, JUZ_NAMES, hizbInterval, hizbsOfJuz,
   juzInterval, normalizeName, pageInterval, surahInterval,
 } from './logic.js';
 import { loadVerseTajweed, verseAudioUrl } from './data.js';
@@ -364,18 +364,18 @@ export function renderOral(el, ctx) {
   render();
 }
 
-// --- Session de récitation : écoute, enregistrement, correction ---
+// --- Session de récitation simplifiée ---
+// Pas d'analyse vocale : on s'enregistre, on écoute son audio,
+// puis « Voir la réponse » affiche les versets qui suivent.
 
 function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
   const prompt = promptIdx !== null ? ctx.verses[promptIdx] : null;
   const targets = targetIdxs.map((i) => ctx.verses[i]);
-  const expectedText = targets.map((v) => v.text).join(' ');
 
   let recorder = null;
-  let recognition = null;
-  let transcript = '';
   let audioUrl = null;
   let recording = false;
+  let answerShown = false;
 
   el.innerHTML = `
     <div class="card">
@@ -389,10 +389,10 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
       (${targets.length} verset${targets.length > 1 ? 's' : ''})</p>
       <button class="rec-btn" id="rec-btn" aria-label="Enregistrer">${MIC_SVG}</button>
       <p class="ref" id="rec-status" style="text-align:center">Touche le micro, récite, touche pour arrêter.</p>
-      <div id="transcript" class="ar-text" style="font-size:22px"></div>
-      <div id="session-result"></div>
+      <div id="own-audio"></div>
+      <div id="session-answer"></div>
       <div class="btn-row">
-        <button class="btn secondary" id="reveal-btn">Voir la correction</button>
+        <button class="btn" id="reveal-btn">Voir la réponse</button>
       </div>
     </div>`;
 
@@ -400,26 +400,10 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
   const recBtn = el.querySelector('#rec-btn');
   const listenBtn = el.querySelector('#listen-prompt');
   if (listenBtn) listenBtn.onclick = () => new Audio(verseAudioUrl(prompt.global)).play();
-  el.querySelector('#reveal-btn').onclick = () => showCorrection(false);
+  el.querySelector('#reveal-btn').onclick = () => showAnswer();
 
   recBtn.onclick = async () => {
     if (recording) { stopRecording(); return; }
-    transcript = '';
-    el.querySelector('#transcript').textContent = '';
-    // Reconnaissance vocale arabe si l'appareil la propose.
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) {
-      recognition = new SR();
-      recognition.lang = 'ar-SA';
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.onresult = (event) => {
-        transcript = Array.from(event.results).map((r) => r[0].transcript).join(' ');
-        el.querySelector('#transcript').textContent = transcript;
-      };
-      recognition.onerror = () => { /* on garde l'enregistrement seul */ };
-      try { recognition.start(); } catch { recognition = null; }
-    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const chunks = [];
@@ -427,8 +411,12 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
       recorder.ondataavailable = (e) => chunks.push(e.data);
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
         audioUrl = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
-        showCorrection(true);
+        // Son audio, à écouter pour vérifier soi-même.
+        el.querySelector('#own-audio').innerHTML =
+          `<p class="ref">Ton enregistrement :</p><audio controls src="${audioUrl}"></audio>`;
+        status.textContent = 'Écoute ton enregistrement, puis « Voir la réponse ».';
       };
       recorder.start();
       recording = true;
@@ -436,8 +424,7 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
       recBtn.innerHTML = STOP_SVG;
       status.textContent = 'Enregistrement… récite, puis touche pour arrêter.';
     } catch {
-      if (recognition) recognition.stop();
-      status.textContent = 'Micro indisponible. Écoute la référence, récite à voix haute, puis « Voir la correction ».';
+      status.textContent = 'Micro indisponible. Récite à voix haute, puis « Voir la réponse ».';
     }
   };
 
@@ -445,18 +432,17 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
     recording = false;
     recBtn.classList.remove('recording');
     recBtn.innerHTML = MIC_SVG;
-    if (recognition) recognition.stop();
     if (recorder && recorder.state !== 'inactive') recorder.stop();
-    else showCorrection(true);
   }
 
-  async function showCorrection(fromRecording) {
-    const box = el.querySelector('#session-result');
-    const hasTranscript = transcript.trim().length > 0;
-    const correction = hasTranscript ? correctRecitation(expectedText, transcript) : null;
-
-    // Versets attendus en tajwid coloré + audio de référence, verset par verset.
-    const expectedHtml = await Promise.all(targets.map(async (v) => {
+  async function showAnswer() {
+    if (answerShown) return;
+    answerShown = true;
+    el.querySelector('#reveal-btn').disabled = true;
+    const box = el.querySelector('#session-answer');
+    // Réponse : texte des versets qui suivent, tajwid coloré,
+    // audio de référence Alafasy verset par verset.
+    const answerHtml = await Promise.all(targets.map(async (v) => {
       const tajweed = await loadVerseTajweed(v.s, v.a);
       return `<div class="sim-item">
         <div class="meta"><span class="ref">${ctx.chapters[v.s - 1].name} ${refOf(v)}</span>
@@ -464,37 +450,22 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
         <div class="ar-text">${tajweed ? tajweedHtml(tajweed) : esc(v.text)}</div>
       </div>`;
     }));
-
     box.innerHTML = `
-      ${correction ? `<div class="big-score">${correction.score} %</div>
-        ${correction.missed.length ? `<p>Oubliés ou remplacés : <span class="ar-text" style="font-size:22px">${esc(correction.missed.join('، '))}</span></p>` : '<p>Aucun mot oublié.</p>'}
-        ${correction.added.length ? `<p>Ajoutés : <span class="ar-text" style="font-size:22px">${esc(correction.added.join('، '))}</span></p>` : ''}`
-        : (fromRecording ? '<p class="ref">Pas de transcription sur cet appareil : compare ton enregistrement à la référence.</p>' : '')}
-      ${audioUrl ? `<p class="ref">Ton enregistrement :</p><audio controls src="${audioUrl}"></audio>` : ''}
-      <h3>Correction</h3>
-      ${expectedHtml.join('')}
+      <h3>Réponse</h3>
+      ${answerHtml.join('')}
       <div class="btn-row">
         <button class="btn" id="rate-good">Je savais</button>
-        <button class="btn secondary" id="rate-mid">Hésitation</button>
         <button class="btn secondary" id="rate-bad">À revoir</button>
       </div>`;
-
     box.querySelectorAll('[data-ref-audio]').forEach((b) => {
       b.onclick = () => new Audio(verseAudioUrl(Number(b.dataset.refAudio))).play();
     });
-
+    // Notation manuelle par l'utilisatrice, aucune analyse automatique.
     const rate = (success) => {
       targets.forEach((v) => scheduleReview(refOf(v), success));
       if (onDone) onDone();
     };
     box.querySelector('#rate-good').onclick = () => rate(true);
-    box.querySelector('#rate-mid').onclick = () => rate(false);
     box.querySelector('#rate-bad').onclick = () => rate(false);
-
-    // Si la transcription est claire, on programme déjà les révisions.
-    if (correction) {
-      const success = correction.score >= 80;
-      targets.forEach((v) => scheduleReview(refOf(v), success));
-    }
   }
 }

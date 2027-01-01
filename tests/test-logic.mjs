@@ -3,7 +3,7 @@
 
 import assert from 'node:assert';
 import {
-  correctRecitation, findPhraseOccurrences, findSimilarVerses,
+  findPhraseOccurrences, findSimilarVerses,
   hizbInterval, hizbsOfJuz, juzInterval, stripBasmala, wordsOf,
 } from '../public/js/logic.js';
 
@@ -66,13 +66,5 @@ console.log('✓ 55:13 :', identical.length, 'versets identiques retrouvés');
 const phrase = findPhraseOccurrences(verses, ['الرحمن', 'الرحيم']);
 assert.ok(phrase.exact.length >= 5);
 console.log('✓ expression « الرحمن الرحيم » :', phrase.exact.length, 'occurrences');
-
-// Correction d'une récitation avec un mot oublié.
-const correction = correctRecitation(
-  verses[verses.findIndex((v) => v.s === 112 && v.a === 1)].text,
-  'قل هو الله',
-);
-assert.ok(correction.score < 100 && correction.missed.length >= 1);
-console.log('✓ correction : score', correction.score, '% — oubliés :', correction.missed.join('، '));
 
 console.log('\nTous les tests passent.');

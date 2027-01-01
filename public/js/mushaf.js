@@ -107,11 +107,9 @@ export function renderPage(container, pageVerses, chapters, { tajwid, onWord }) 
       div.innerHTML = '&nbsp;';
     } else {
       div.className = 'mushaf-line';
-      // Ligne courte (fin de sourate) : centrée sur desktop ;
-      // en mobile elle est justifiée pleine largeur (voir style.css),
-      // sauf ligne très courte (≤ 2 éléments) qui resterait déformée.
+      // Ligne courte (fin de sourate, pages 1-2) : centrée proprement,
+      // jamais de mots éparpillés par la justification.
       if (slot.items.length <= 5) div.classList.add('centered');
-      if (slot.items.length <= 2) div.classList.add('very-short');
       slot.items.forEach(({ s, a, word }, index) => {
         // Espace normale entre mots : la ligne est un texte arabe continu,
         // justifié par CSS, pas des mots posés en flex avec de grands trous.
@@ -198,32 +196,25 @@ export function fitPage(container) {
     getComputedStyle(document.documentElement).getPropertyValue('--zoom'),
   ) || 1;
 
-  // La page remplit tout l'espace disponible, fluidement :
-  // hauteur pleine, largeur selon le ratio du mushaf, centrée sur desktop,
-  // pleine largeur en mobile. Le zoom agrandit/rétrécit l'ensemble.
-  const mobile = window.matchMedia('(max-width: 768px)').matches;
-  // Mobile : page bord à bord, toute la largeur et la hauteur entre les barres.
-  // Desktop : ratio mushaf, centrée.
-  const availW = Math.max(200, wrap.clientWidth - (mobile ? 0 : 8));
-  const availH = Math.max(200, wrap.clientHeight - (mobile ? 0 : 8));
-  const pageW = mobile ? availW : Math.min(availW, availH * 0.74);
-  container.style.width = `${pageW * zoom}px`;
+  // Plein écran desktop comme mobile : la page remplit toute la
+  // largeur et la hauteur entre les barres, bord à bord.
+  const availW = Math.max(200, wrap.clientWidth);
+  const availH = Math.max(200, wrap.clientHeight);
+  container.style.width = `${availW * zoom}px`;
   container.style.height = `${availH * zoom}px`;
 
   const cs = getComputedStyle(container);
-  const innerW = container.clientWidth
-    - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const innerH = container.clientHeight
-    - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const innerW = container.clientWidth - padX;
+  const innerH = container.clientHeight - padY;
   if (innerW <= 0 || innerH <= 0) return;
 
   // Mesure des lignes à taille de référence, puis mise à l'échelle :
-  // la ligne la plus large remplit la largeur intérieure de la page.
+  // la ligne la plus large remplit naturellement la largeur, pour
+  // que la justification n'écarte pas les mots.
   const ref = 34;
   container.style.fontSize = `${ref}px`;
-  // Mesure de la largeur naturelle du texte continu (espaces normales
-  // comprises) : on neutralise la justification le temps de mesurer,
-  // sinon chaque ligne mesurerait la pleine largeur.
   container.classList.add('measuring');
   let maxLine = 0;
   const range = document.createRange();
@@ -235,29 +226,30 @@ export function fitPage(container) {
   container.classList.remove('measuring');
   const rows = Number(container.dataset.rows) || 15;
   const sparse = container.classList.contains('sparse');
-  // Hauteur : les lignes de contenu se répartissent sur toute la page.
-  // Pages pleines : 15 lignes. Pages 1-2 : seulement leurs lignes,
-  // donc un texte beaucoup plus grand, centré, sans grand vide.
   const effectiveRows = sparse ? Math.max(rows, 1) : 15;
-  const lineFactor = mobile ? 1.72 : 1.82; // aligné sur line-height CSS
+  const lineFactor = 1.72; // aligné sur line-height CSS
   const heightSize = innerH / (effectiveRows * lineFactor);
-  let size = heightSize;
-  // 0.992 : petite marge pour le trait épaissi des lettres (text-stroke),
-  // qui déborde très légèrement de la largeur mesurée.
-  // Garde-fou mesure : une ligne du mushaf à 34px ne dépasse jamais
-  // ~2,4× la largeur intérieure (mobile étroit compris). Au-delà, la
-  // mesure est fausse (police de secours, cache mixte) : on l'ignore
-  // et on se fie à la hauteur, en attendant le recalcul police prête.
+  // Garde-fou mesure : au-delà de 2,4× la largeur, mesure fausse
+  // (police de secours) : on se fie à la hauteur en attendant le
+  // recalcul quand la vraie police est prête.
+  let widthSize = heightSize;
   if (maxLine > 0 && maxLine <= innerW * 2.4) {
-    size = Math.min(size, (ref * innerW * 0.992) / maxLine);
+    widthSize = (ref * innerW * 0.992) / maxLine;
   }
-  // Plancher proportionnel à la page : la police ne doit jamais être
-  // minuscule par rapport à la page (bug capture utilisatrice).
-  // Une vraie page pleine est à ~innerW/17, les pages 1-2 plus haut ;
-  // innerW/24 reste donc sous le normal, il ne sert qu'en secours,
-  // sans dépasser de beaucoup ce que la hauteur permet.
-  const floor = Math.min(innerW / 24, heightSize * 1.2);
-  size = Math.max(floor, Math.min(88 * zoom, size));
+  // Taille pilotée par la largeur (lignes pleines, mots enchaînés),
+  // plafonnée pour rester lisible sur très grand écran ; si la page
+  // devient plus haute que l'écran, elle défile proprement.
+  // Pages 1-2 : on ne dépasse pas ce que la hauteur répartit bien.
+  let size = sparse
+    ? Math.min(widthSize, heightSize * 1.05)
+    : Math.min(widthSize, 64 * zoom);
+  // Plancher proportionnel : jamais de texte minuscule sur grande page.
+  const floor = Math.min(innerW / 26, Math.max(heightSize, 20 * zoom));
+  size = Math.max(floor, Math.min(96 * zoom, size));
+  // Hauteur réelle : au moins l'écran, plus si le texte plein écran
+  // demande plus de place (desktop large) — défilement propre.
+  const neededH = effectiveRows * lineFactor * size + padY;
+  container.style.height = `${Math.max(availH * zoom, neededH)}px`;
   container.style.fontSize = `${size}px`;
 }
 

@@ -1,12 +1,12 @@
 // Service worker : cache de l'app et des données, pour relire hors ligne.
 // Les données du Coran sont aussi en cache dans IndexedDB (voir js/data.js).
 
-const CACHE = 'al-qouran-v11';
+const CACHE = 'al-qouran-v12';
 const APP_SHELL = [
   './',
   'index.html',
-  'css/style.css?v=11',
-  'js/app.js?v=11',
+  'css/style.css?v=12',
+  'js/app.js?v=12',
   'js/data.js',
   'js/logic.js',
   'js/mushaf.js',
@@ -15,6 +15,9 @@ const APP_SHELL = [
   'js/study.js',
   'manifest.webmanifest',
   'icon.svg',
+  'icon-192.png',
+  'icon-512.png',
+  'apple-touch-icon.png',
 ];
 
 // Hôtes dont les réponses sont gardées en cache (données + police du mushaf).

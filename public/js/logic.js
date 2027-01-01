@@ -212,20 +212,6 @@ export function editDistance(a, b) {
   return dp[a.length][b.length];
 }
 
-// Correction d'une récitation : compare les mots attendus et les mots dits.
-export function correctRecitation(expectedText, spokenText) {
-  const expected = wordsOf(expectedText);
-  const spoken = wordsOf(spokenText);
-  const { commonA, commonB, length } = lcs(expected, spoken);
-  return {
-    expected, spoken, commonA, commonB,
-    score: expected.length ? Math.round((length / expected.length) * 100) : 0,
-    missed: expected.filter((_, i) => !commonA.has(i)),
-    added: spoken.filter((_, i) => !commonB.has(i)),
-  };
-}
-
-// Chiffres arabes orientaux pour les médaillons (١٢٣…).
 export function arabicNumber(n) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 }

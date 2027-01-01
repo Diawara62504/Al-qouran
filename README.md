@@ -57,7 +57,7 @@ al-qouran/
 ├── start.sh             ./start.sh pour lancer
 ├── public/
 │   ├── index.html       La page unique de l'app
-│   ├── manifest.webmanifest + icon.svg + sw.js   (PWA)
+│   ├── manifest.webmanifest + icon.svg/PNG + sw.js   (PWA)
 │   ├── css/style.css    Tous les styles
 │   └── js/
 │       ├── app.js       Navigation, menu burger, onglets
@@ -82,9 +82,7 @@ al-qouran/
 ## Limites connues
 
 - Premier lancement : connexion nécessaire pour télécharger le Coran.
-- Correction de la récitation : transcription arabe par la reconnaissance
-  vocale du navigateur quand l'appareil la propose (Chrome surtout).
-  Sinon, enregistrement + comparaison à la référence + auto-notation.
-  La correction porte sur les mots récités et les points de tajwid
-  colorés, pas sur la qualité fine de la prononciation.
+- Interrogation : enregistrement de sa récitation, écoute de son audio,
+  puis « Voir la réponse » affiche les versets qui suivent (avec l'audio
+  de référence d'Alafasy). Aucune analyse vocale automatique.
 - Installation PWA : seulement en HTTPS ou localhost.
