@@ -89,16 +89,17 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   background: var(--page-bg);
 }
 #page {
-  /* Page crème sobre, comme la maquette : fin liseré, ombre douce.
-     Taille calculée par fitPage() selon l'écran : centrée sur desktop,
-     pleine largeur en mobile, texte qui remplit l'espace. */
-  /* Plein écran desktop comme mobile : la page remplit tout
-     l'espace entre les barres, bord à bord, sans côtés vides. */
+  /* Page crème sobre, pleine largeur desktop comme mobile,
+     bord à bord entre les barres, sans côtés vides. */
   margin: 0;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   width: 100%;
   min-height: 100%;
-  padding: clamp(10px, 2vmin, 22px) clamp(12px, 2.6vw, 44px);
+  padding: clamp(14px, 2.5vmin, 30px) clamp(14px, 2.2vw, 40px);
+  /* Lettres confortables et régulières, desktop comme mobile :
+     la taille suit la largeur d'écran et le zoom A− / A+, jamais
+     un calcul pour caser un nombre de lignes. */
+  font-size: calc(clamp(27px, 2.7vw, 46px) * var(--zoom));
   border: none;
   border-radius: 0;
   background: var(--page-bg);
@@ -115,7 +116,6 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   word-spacing: 0.01em;
   text-rendering: optimizeLegibility;
   color: var(--ink);
-  display: flex; flex-direction: column; justify-content: space-between;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -128,30 +128,26 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #page, #page * {
   -webkit-text-stroke: 0.016em currentColor;
 }
-/* Pages 1-2 : peu de lignes, texte grand réparti sur toute la hauteur. */
-#page.sparse { justify-content: space-evenly; }
-#page.sparse .mushaf-line.blank { display: none; }
-/* Ligne = vrai texte arabe continu, justifié comme le mushaf imprimé :
-   les mots se suivent avec des espaces normales, la justification
-   répartit l'écart restant. Pas de flex mot à mot (grands trous,
-   enchaînement cassé). text-align-last justifie l'unique ligne. */
-.mushaf-line {
+/* Texte en flux continu, justifié pleine largeur bord à bord,
+   retours à la ligne naturels selon l'écran — comme le mushaf,
+   sans forcer les retours de l'imprimé (source d'espacements).
+   La dernière ligne d'un passage reste naturelle, jamais éparpillée. */
+.mushaf-flow {
   display: block;
   direction: rtl;
   text-align: justify;
-  text-align-last: justify;
+  text-align-last: right;
   /* Kashida quand le navigateur le permet (allongement des attaches
      plutôt que trous entre mots), sinon inter-mots minimal. */
   text-justify: inter-word;
   text-justify: kashida;
-  white-space: nowrap;
-  line-height: 1.72;
+  line-height: 2.05;
 }
-.mushaf-line.centered { text-align: center; text-align-last: center; }
-/* Mesure de fitPage : justification neutralisée, largeur naturelle. */
-#page.measuring .mushaf-line,
-#page.measuring .basmala { text-align: right; text-align-last: right; }
-.mushaf-line .w { cursor: pointer; }
+.mushaf-flow .w { cursor: pointer; }
+/* Chargement / page indisponible (app.js). */
+.mushaf-line {
+  display: block; direction: rtl; text-align: center; line-height: 2.05;
+}
 /* En-tête de sourate simple et sobre : fin liseré doré sur crème. */
 .surah-header {
   text-align: center;
@@ -161,6 +157,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   color: var(--ink);
   padding: 0.1em 0.6em;
   line-height: 1.55;
+  margin: 0.35em 0 0.15em;
 }
 body.night .surah-header {
   background: #24231c;
@@ -169,7 +166,8 @@ body.night .surah-header {
 .basmala {
   direction: rtl;
   text-align: center; text-align-last: center;
-  white-space: nowrap; line-height: 1.72; font-size: 1.18em;
+  line-height: 1.9; font-size: 1.12em;
+  margin-bottom: 0.1em;
 }
 /* Médaillon de fin de verset : grand comme dans l'imprimé (environ la
    hauteur d'un mot), double contour doré/brun sobre, numéro arabe gras

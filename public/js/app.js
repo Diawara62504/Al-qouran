@@ -204,7 +204,7 @@ function renderIndex(el) {
     if (tab === 'surahs') {
       body = ctx.chapters.map((c) => `
         <button class="list-item" data-page="${c.pages[0]}">
-          <span>${c.id}. ${c.name} <span class="ref">${c.nameFr} · ${c.versesCount} versets · p. ${c.pages[0]}</span></span>
+          <span>${c.id}. ${c.name} <span class="ref">${c.nameFr}</span></span>
           <span class="ar" dir="rtl">${c.nameArabic}</span>
         </button>`).join('');
     } else if (tab === 'juz') {

@@ -1,4 +1,4 @@
-// Rendu d'une page du mushaf de Médine : 15 lignes, texte serré et ordonné,
+// Rendu d'une page du mushaf : flux continu justifié pleine largeur,
 // couleurs de tajwid, médaillons de fin de verset, en-têtes de sourate.
 
 import { BASMALA, arabicNumber } from './logic.js';
@@ -14,132 +14,123 @@ function escapeHtml(s) {
 // en début ou fin de mot, il forcerait une forme liée vers le vide et
 // déformerait la première/dernière lettre. À l'intérieur, il garde
 // l'attache entre lettres malgré le changement de couleur.
+//
+// Exception lam-alif (لا، لآ، لأ، لإ) : c'est UN seul glyphe du mushaf.
+// Si une règle coupe entre le ل et le ا (ex. إِلَّآ : la madda colore
+// َآ seule), le navigateur façonne deux glyphes séparés et décalés,
+// le ZWJ ne suffit pas. On donne donc toute la ligature — ل, ses signes,
+// ا et ses signes — à un seul fragment, de la couleur de la règle qui
+// touche le ا (sinon celle du ل) : la ligature reste liée et colorée.
+const LAM = 'ل';
+const ALEFS = new Set(['ا', 'آ', 'أ', 'إ', 'ٱ']); // ا آ أ إ ٱ
+const isMark = (ch) => /[\u064b-\u0655\u0670\u06d6-\u06ed]/.test(ch);
+
 export function tajweedHtml(text) {
   if (!text) return '';
-  const parts = text.split(/(<rule class=[a-z_-]+>|<\/rule>)/g).filter(Boolean);
-  const visibleBefore = [];
-  const visibleAfter = [];
-  let seen = '';
-  for (const part of parts) {
-    visibleBefore.push(seen);
-    if (!part.startsWith('<')) seen += part;
-  }
-  seen = '';
-  for (let i = parts.length - 1; i >= 0; i--) {
-    visibleAfter[i] = seen;
-    if (!parts[i].startsWith('<')) seen = parts[i] + seen;
-  }
-  return parts.map((part, i) => {
+  // Caractère par caractère, avec la classe de règle qui le colore.
+  const chars = [];
+  const stack = [];
+  for (const part of text.split(/(<rule class=[a-z_-]+>|<\/rule>)/g).filter(Boolean)) {
     const open = part.match(/^<rule class=([a-z_-]+)>$/);
-    if (open) return `${visibleBefore[i] ? ZWJ : ''}<span class="tj-${open[1]}">`;
-    if (part === '</rule>') return `</span>${visibleAfter[i] ? ZWJ : ''}`;
-    return escapeHtml(part);
-  }).join('');
+    if (open) { stack.push(open[1]); continue; }
+    if (part === '</rule>') { stack.pop(); continue; }
+    for (const ch of part) chars.push({ ch, cls: stack[stack.length - 1] || null });
+  }
+  // Ligatures lam-alif : une seule couleur pour tout le glyphe.
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i].ch !== LAM) continue;
+    let j = i + 1;
+    while (j < chars.length && isMark(chars[j].ch)) j++;
+    if (j >= chars.length || !ALEFS.has(chars[j].ch)) continue;
+    let end = j + 1;
+    while (end < chars.length && isMark(chars[end].ch)) end++;
+    const cls = chars[j].cls || chars[i].cls;
+    for (let k = i; k < end; k++) chars[k].cls = cls;
+    i = end - 1;
+  }
+  // Regroupe les caractères voisins de même couleur en fragments.
+  let html = '';
+  let run = null;
+  const flush = (nextCh) => {
+    if (!run) return;
+    const body = escapeHtml(run.text);
+    html += run.cls ? `<span class="tj-${run.cls}">${body}</span>` : body;
+    // Liant seulement entre deux lettres du même mot, jamais
+    // contre une espace (il déformerait la lettre voisine).
+    if (nextCh && nextCh !== ' ' && !run.text.endsWith(' ')) html += ZWJ;
+    run = null;
+  };
+  for (const { ch, cls } of chars) {
+    if (run && run.cls === cls) run.text += ch;
+    else { flush(ch); run = { cls, text: ch }; }
+  }
+  flush(null);
+  return html;
 }
 
-// Construit les 15 lignes de la page.
+// Construit la page en FLUX CONTINU : mêmes versets par page que le
+// mushaf de Médine (pagination et navigation inchangées), mais à
+// l'intérieur le texte coule librement, justifié pleine largeur,
+// retours à la ligne naturels selon l'écran. Forcer les retours de
+// l'imprimé causait les espacements ; ce qui compte est le texte
+// présenté comme dans le mushaf, lettres bien enchaînées.
 // pageVerses : réponse Quran.com ; chapters : liste des sourates.
 export function renderPage(container, pageVerses, chapters, { tajwid, onWord }) {
   container.innerHTML = '';
+  container.classList.remove('sparse', 'measuring');
+  delete container.dataset.rows;
 
-  // Regroupe les mots par numéro de ligne (1..15).
-  const lines = new Map();
+  let flow = null; // paragraphe de flux courant (une sourate à la fois)
+  const newFlow = () => {
+    flow = document.createElement('div');
+    flow.className = 'mushaf-flow';
+    container.appendChild(flow);
+    return flow;
+  };
+
   for (const verse of pageVerses) {
     const [s, a] = verse.verse_key.split(':').map(Number);
+    if (a === 1) {
+      // Une sourate commence sur cette page : en-tête, puis basmala
+      // (sauf Al-Fatiha dont le premier verset est la basmala, et
+      // At-Tawba qui n'en a pas — bismillahPre dit lesquels).
+      const header = document.createElement('div');
+      header.className = 'surah-header';
+      header.innerHTML = `<span>سورة ${chapters[s - 1].nameArabic}</span>`;
+      container.appendChild(header);
+      if (chapters[s - 1].bismillahPre) {
+        const basmala = document.createElement('div');
+        basmala.className = 'basmala';
+        basmala.textContent = BASMALA;
+        container.appendChild(basmala);
+      }
+      newFlow();
+    } else if (!flow) {
+      newFlow();
+    }
     for (const word of verse.words) {
-      if (!lines.has(word.line_number)) lines.set(word.line_number, []);
-      lines.get(word.line_number).push({ verse, s, a, word });
-    }
-  }
-
-  // Lignes vides = en-tête de sourate et/ou basmala, comme dans le mushaf imprimé.
-  const slots = [];
-  for (let n = 1; n <= 15; n++) {
-    if (lines.has(n)) { slots.push({ type: 'text', items: lines.get(n) }); continue; }
-    // Quelle sourate commence après cette ligne vide ?
-    let nextStart = null;
-    for (let m = n + 1; m <= 15; m++) {
-      if (lines.has(m)) {
-        const first = lines.get(m)[0];
-        if (first.a === 1) nextStart = first.s;
-        break;
-      }
-    }
-    if (nextStart) {
-      // Deux lignes vides avant le texte : en-tête puis basmala.
-      // Une seule en haut de page : basmala (en-tête en bas de la page précédente).
-      // Une seule ailleurs, ou sourate sans basmala : en-tête.
-      const chapter = chapters[nextStart - 1];
-      let runStart = n;
-      while (runStart > 1 && !lines.has(runStart - 1)) runStart--;
-      let runEnd = n;
-      while (runEnd < 15 && !lines.has(runEnd + 1)) runEnd++;
-      const runLength = runEnd - runStart + 1;
-      if (!chapter.bismillahPre) slots.push({ type: 'header', surah: nextStart });
-      else if (runLength >= 2 && n === runStart) slots.push({ type: 'header', surah: nextStart });
-      else if (runLength >= 2) slots.push({ type: 'basmala' });
-      else if (n === 1) slots.push({ type: 'basmala' });
-      else slots.push({ type: 'header', surah: nextStart });
-    } else {
-      // Une seule ligne vide tout en bas : en-tête de la sourate suivante
-      // (ex. page 548). Plusieurs lignes vides (pages 1-2) : blanc décoratif.
-      const last = pageVerses[pageVerses.length - 1];
-      const [ls, la] = last.verse_key.split(':').map(Number);
-      if (n === 15 && lines.has(14) && la === chapters[ls - 1].versesCount && ls < 114) {
-        slots.push({ type: 'header', surah: ls + 1 });
+      // Espace normale entre mots : texte arabe continu, justifié
+      // par CSS, retours naturels — pas de mots posés en flex.
+      if (flow.childNodes.length) flow.appendChild(document.createTextNode(' '));
+      const span = document.createElement('span');
+      if (word.char_type_name === 'end') {
+        span.className = 'ayah-end';
+        span.textContent = arabicNumber(a); // médaillon dans le flux
       } else {
-        slots.push({ type: 'blank' });
+        span.className = 'w';
+        span.dataset.s = s;
+        span.dataset.a = a;
+        span.dataset.pos = word.position;
+        span.dataset.word = word.text_qpc_hafs;
+        span.innerHTML = tajwid && word.text_uthmani_tajweed
+          ? tajweedHtml(word.text_uthmani_tajweed)
+          : escapeHtml(word.text_qpc_hafs);
       }
+      flow.appendChild(span);
     }
   }
 
-  for (const slot of slots) {
-    const div = document.createElement('div');
-    if (slot.type === 'header') {
-      div.className = 'surah-header';
-      div.innerHTML = `<span>سورة ${chapters[slot.surah - 1].nameArabic}</span>`;
-    } else if (slot.type === 'basmala') {
-      div.className = 'basmala';
-      // Texte continu, comme une vraie ligne du mushaf.
-      div.textContent = BASMALA;
-    } else if (slot.type === 'blank') {
-      div.className = 'mushaf-line blank';
-      div.innerHTML = '&nbsp;';
-    } else {
-      div.className = 'mushaf-line';
-      // Ligne courte (fin de sourate, pages 1-2) : centrée proprement,
-      // jamais de mots éparpillés par la justification.
-      if (slot.items.length <= 5) div.classList.add('centered');
-      slot.items.forEach(({ s, a, word }, index) => {
-        // Espace normale entre mots : la ligne est un texte arabe continu,
-        // justifié par CSS, pas des mots posés en flex avec de grands trous.
-        if (index > 0) div.appendChild(document.createTextNode(' '));
-        const span = document.createElement('span');
-        if (word.char_type_name === 'end') {
-          span.className = 'ayah-end';
-          span.textContent = arabicNumber(a); // numéro dans le médaillon
-        } else {
-          span.className = 'w';
-          span.dataset.s = s;
-          span.dataset.a = a;
-          span.dataset.pos = word.position;
-          span.dataset.word = word.text_qpc_hafs;
-          span.innerHTML = tajwid && word.text_uthmani_tajweed
-            ? tajweedHtml(word.text_uthmani_tajweed)
-            : escapeHtml(word.text_qpc_hafs);
-        }
-        div.appendChild(span);
-      });
-    }
-    container.appendChild(div);
-  }
-
-  // Pages 1-2 : peu de lignes de contenu, on les répartit sur la hauteur.
-  const contentRows = slots.filter((slot) => slot.type !== 'blank').length;
-  container.classList.toggle('sparse', contentRows <= 10);
-  container.dataset.rows = contentRows;
   fitPage(container);
-  refitWhenFontReady(container);
   attachDoubleTap(container, onWord);
 
   const first = pageVerses[0];
@@ -152,105 +143,15 @@ export function renderPage(container, pageVerses, chapters, { tajwid, onWord }) 
   };
 }
 
-// La police du mushaf arrive par le réseau : si fitPage mesure avant
-// son chargement, il mesure avec une police de secours (plus large)
-// et fige une taille minuscule, mots collés. On recalcule donc dès
-// que la vraie police est prête, et à chaque changement de taille
-// du conteneur (fenêtre, zoom navigateur, rotation).
-const refitObserved = new WeakSet();
-function refitWhenFontReady(container) {
-  if (document.fonts) {
-    const refit = () => { if (container.isConnected) fitPage(container); };
-    // Chargement explicite de la police du mushaf, puis recalcul.
-    document.fonts.load('34px UthmanicHafs', 'بسم الله').then(refit).catch(() => {});
-    document.fonts.ready.then(refit).catch(() => {});
-    if (!refitObserved.has(document.fonts)) {
-      refitObserved.add(document.fonts);
-      document.fonts.addEventListener?.('loadingdone', refit);
-    }
-  }
-  const wrap = container.parentElement;
-  if (wrap && !refitObserved.has(wrap) && 'ResizeObserver' in window) {
-    refitObserved.add(wrap);
-    let lastW = 0;
-    let lastH = 0;
-    new ResizeObserver(() => {
-      if (wrap.clientWidth === lastW && wrap.clientHeight === lastH) return;
-      lastW = wrap.clientWidth;
-      lastH = wrap.clientHeight;
-      if (container.isConnected && container.children.length) fitPage(container);
-    }).observe(wrap);
-  }
-  // Filet de sécurité : un recalcul après la première peinture,
-  // au cas où la mise en page n'était pas stabilisée.
-  requestAnimationFrame(() => { if (container.isConnected) fitPage(container); });
-}
-
-// Ajuste la taille du texte : la ligne la plus large doit tenir dans la page,
-// et les 15 lignes dans la hauteur. C'est ce qui donne l'aspect serré du mushaf.
-// Le zoom (A− / A+) élargit la page en CSS ; ici on suit en proportion.
+// La taille des lettres est régulière et confortable, réglée en CSS
+// selon la largeur d'écran et le zoom A− / A+ — plus de calcul pour
+// caser 15 lignes. fitPage ne fait que rendre la page à son flux
+// naturel pleine largeur (et effacer d'anciens styles en ligne).
 export function fitPage(container) {
-  const wrap = container.parentElement;
-  if (!wrap || !container.children.length) return;
-  const zoom = parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--zoom'),
-  ) || 1;
-
-  // Plein écran desktop comme mobile : la page remplit toute la
-  // largeur et la hauteur entre les barres, bord à bord.
-  const availW = Math.max(200, wrap.clientWidth);
-  const availH = Math.max(200, wrap.clientHeight);
-  container.style.width = `${availW * zoom}px`;
-  container.style.height = `${availH * zoom}px`;
-
-  const cs = getComputedStyle(container);
-  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const innerW = container.clientWidth - padX;
-  const innerH = container.clientHeight - padY;
-  if (innerW <= 0 || innerH <= 0) return;
-
-  // Mesure des lignes à taille de référence, puis mise à l'échelle :
-  // la ligne la plus large remplit naturellement la largeur, pour
-  // que la justification n'écarte pas les mots.
-  const ref = 34;
-  container.style.fontSize = `${ref}px`;
-  container.classList.add('measuring');
-  let maxLine = 0;
-  const range = document.createRange();
-  for (const line of container.children) {
-    if (line.classList.contains('blank') || line.classList.contains('surah-header')) continue;
-    range.selectNodeContents(line);
-    maxLine = Math.max(maxLine, range.getBoundingClientRect().width);
-  }
-  container.classList.remove('measuring');
-  const rows = Number(container.dataset.rows) || 15;
-  const sparse = container.classList.contains('sparse');
-  const effectiveRows = sparse ? Math.max(rows, 1) : 15;
-  const lineFactor = 1.72; // aligné sur line-height CSS
-  const heightSize = innerH / (effectiveRows * lineFactor);
-  // Garde-fou mesure : au-delà de 2,4× la largeur, mesure fausse
-  // (police de secours) : on se fie à la hauteur en attendant le
-  // recalcul quand la vraie police est prête.
-  let widthSize = heightSize;
-  if (maxLine > 0 && maxLine <= innerW * 2.4) {
-    widthSize = (ref * innerW * 0.992) / maxLine;
-  }
-  // Taille pilotée par la largeur (lignes pleines, mots enchaînés),
-  // plafonnée pour rester lisible sur très grand écran ; si la page
-  // devient plus haute que l'écran, elle défile proprement.
-  // Pages 1-2 : on ne dépasse pas ce que la hauteur répartit bien.
-  let size = sparse
-    ? Math.min(widthSize, heightSize * 1.05)
-    : Math.min(widthSize, 64 * zoom);
-  // Plancher proportionnel : jamais de texte minuscule sur grande page.
-  const floor = Math.min(innerW / 26, Math.max(heightSize, 20 * zoom));
-  size = Math.max(floor, Math.min(96 * zoom, size));
-  // Hauteur réelle : au moins l'écran, plus si le texte plein écran
-  // demande plus de place (desktop large) — défilement propre.
-  const neededH = effectiveRows * lineFactor * size + padY;
-  container.style.height = `${Math.max(availH * zoom, neededH)}px`;
-  container.style.fontSize = `${size}px`;
+  if (!container) return;
+  container.style.width = '';
+  container.style.height = '';
+  container.style.fontSize = '';
 }
 
 // Double-clic / double-toucher sur un mot -> panneau des semblables.
