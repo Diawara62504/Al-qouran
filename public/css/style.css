@@ -290,15 +290,23 @@ button[aria-pressed='true'] .switch .knob { left: 25px; }
   background: var(--card); border: 1px solid var(--border);
   border-radius: 14px; padding: 14px; margin-bottom: 12px;
 }
+/* Texte coranique hors mushaf (interrogation, réponse, semblables,
+   recherche, traduction, révisions) : même écriture que le mushaf —
+   même police KFGQPC, même trait, RTL, justifié comme la page. */
 .ar-text {
-  font-family: 'UthmanicHafs', serif;
-  -webkit-text-stroke: 0.012em currentColor;
+  font-family: 'UthmanicHafs', 'Traditional Arabic', serif;
+  -webkit-text-stroke: 0.016em currentColor;
   font-kerning: normal;
   font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;
   letter-spacing: normal;
-  font-size: calc(26px * var(--zoom)); line-height: 2;
-  direction: rtl; text-align: right;
+  word-spacing: 0.01em;
+  text-rendering: optimizeLegibility;
+  font-size: calc(clamp(27px, 2.7vw, 40px) * var(--zoom)); line-height: 2.05;
+  direction: rtl; text-align: justify; text-align-last: right;
+  text-justify: inter-word;
+  text-justify: kashida;
 }
+span.ar-text { text-align: right; }
 .ref { color: var(--muted); font-size: 14px; }
 .fr-text { color: var(--ink); line-height: 1.55; }
 
@@ -332,7 +340,14 @@ label.field > span { display: block; margin-bottom: 6px; font-weight: 600; }
   background: var(--card); border: 1px solid var(--border);
   border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; color: var(--ink);
 }
-.list-item .ar { font-family: 'UthmanicHafs', serif; font-size: 20px; }
+.list-item .ar {
+  font-family: 'UthmanicHafs', 'Traditional Arabic', serif;
+  -webkit-text-stroke: 0.016em currentColor;
+  font-kerning: normal;
+  font-feature-settings: 'liga' 1, 'calt' 1, 'kern' 1;
+  letter-spacing: normal;
+  font-size: 22px; line-height: 1.9;
+}
 .grid-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .grid-nums button {
   padding: 12px 0; border-radius: 12px; font-size: 17px;

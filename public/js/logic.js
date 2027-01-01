@@ -48,6 +48,19 @@ export function normalizeName(text) {
     .trim();
 }
 
+// Texte d'étude : même texte du mushaf (qpc_hafs), sans les signes de
+// pause/fin (U+06D6–U+06DC, U+06DD, U+06DE) ni le numéro de fin de
+// verset — dans le mushaf, le médaillon numéroté est le seul marqueur.
+// Ces signes, isolés, étaient rendus en gros cercles noirs à points par
+// la police de repli. Aucune lettre n'est touchée.
+export function cleanDisplayText(text) {
+  return (text || '')
+    .replace(/[\u06d6-\u06de]/g, '')
+    .replace(/\s*[٠-٩]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 // Retire la basmala préfixée au premier verset (sauf Al-Fatiha et At-Tawba).
 export function stripBasmala(surah, ayah, text) {
   if (ayah !== 1 || surah === 1 || surah === 9) return text;

@@ -3,6 +3,7 @@
 // Lance : node tests/test-texte-propre.mjs (connexion nécessaire)
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { cleanDisplayText } from '../public/js/logic.js';
 
 const ZWJ = '‍';
 
@@ -51,4 +52,34 @@ for (const [s, a] of [[60, 6], [2, 9], [2, 10]]) {
   assert.ok(!/[<>]/.test(text) && !text.includes(ZWJ), `${s}:${a} contient balise/ZWJ`);
   console.log(`réponse ${s}:${a} : texte propre (${text.length} caractères)`);
 }
+// 4) Écrans d'étude (interrogation, réponse, semblables, recherche,
+//    traduction, révisions) : même texte qpc_hafs que le mushaf, sans
+//    les signes de pause/fin U+06D6–U+06DE (les « gros trous noirs »)
+//    ni le numéro de fin. Hors ces marqueurs, identique à l'API.
+const MARKERS = /[\u06d6-\u06de]/;
+for (const key of ['59:2', '60:6', '2:9', '2:10']) {
+  const json = await getJson(
+    `https://api.quran.com/api/v4/verses/by_key/${key}?fields=text_qpc_hafs`);
+  const apiText = json.verse.text_qpc_hafs;
+  const shown = cleanDisplayText(apiText);
+  assert.ok(!MARKERS.test(shown), `${key} : marqueur de pause/fin encore affiché`);
+  assert.ok(!/[٠-٩]$/.test(shown), `${key} : numéro de fin encore affiché`);
+  const expected = apiText.replace(/[\u06d6-\u06de]/g, '')
+    .replace(/\s*[٠-٩]+$/, '').replace(/\s+/g, ' ').trim();
+  assert.equal(shown, expected, `${key} : texte d'étude != API hors marqueurs`);
+  console.log(`étude ${key} : aucun marqueur, identique à l'API hors marqueurs`);
+}
+// La cause des points noirs : 59:2 contient bien ces signes dans l'API.
+const v592 = await getJson(
+  'https://api.quran.com/api/v4/verses/by_key/59:2?fields=text_qpc_hafs');
+const found = [...new Set([...v592.verse.text_qpc_hafs].filter((c) => MARKERS.test(c)))]
+  .map((c) => `U+${c.codePointAt(0).toString(16).toUpperCase()}`);
+assert.ok(found.length, '59:2 devrait contenir des signes de pause');
+console.log(`59:2 : signes retirés ${found.join(', ')}`);
+
+// 5) Même écriture partout : .ar-text utilise la police du mushaf.
+const css = readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+assert.ok(/\.ar-text \{[^}]*'UthmanicHafs'/.test(css), '.ar-text sans police du mushaf');
+assert.ok(/\.ar-text \{[^}]*direction: rtl/.test(css), '.ar-text sans RTL');
+console.log('css : .ar-text en police du mushaf, RTL');
 console.log('TOUT EST PROPRE');
