@@ -16,13 +16,13 @@ serveur Node (`server.js`). Il faut juste Node.js.
 ## Ce que fait l'app
 
 - **Lecture** : vrai mushaf de Médine (604 pages), page pleine hauteur,
-  police KFGQPC HAFS Uthmanic Script (Complexe du Roi Fahd), couleurs de
-  tajwid, basmala, médaillons de fin de verset. Balayage ou boutons pour
+  police KFGQPC HAFS Uthmanic Script (Complexe du Roi Fahd), texte de
+  l'API affiché tel quel sans aucune modification, basmala, médaillons
+  de fin de verset. Balayage ou boutons pour
   tourner les pages, barre du bas : sourate | page | juz'.
 - **Menu** (en haut à droite) : Lecture, Index (Sourates / Juz' /
   Hizb / Pages), Révisions, Mémorisation, Interrogation, Recherche,
-  Traduction, Marquer le signet, Taille du texte, Couleurs du tajwid,
-  Mode nuit. **A− / A+** (barre du haut et menu) agrandissent ou
+  Traduction, Marquer le signet, Taille du texte, Mode nuit. **A− / A+** (barre du haut et menu) agrandissent ou
   rétrécissent l'écriture de 80 % à 150 %, réglage sauvegardé.
 - **Double-clic / double-toucher sur un verset ou un mot** : panneau
   Verset / Mot / Expression — tous les versets identiques et semblables
@@ -32,8 +32,9 @@ serveur Node (`server.js`). Il faut juste Node.js.
   révisions espacées, série de constance.
 - **Interrogation orale** : périmètre au choix (mon niveau, juz', hizb,
   sourate, page). Cliquer un juz' affiche son intervalle d'où à où et ses
-  deux hizb. L'app donne un verset, tu récites la suite au micro, elle
-  corrige mot à mot avec le tajwid coloré et l'audio de référence.
+  deux hizb. L'app donne un verset, tu récites la suite au micro, puis
+  « Voir la réponse » affiche les versets qui suivent ; tu réécoutes ton
+  enregistrement et l'audio de référence pour vérifier toi-même.
 - **Révisions** : la liste du jour, avec écoute et récitation.
 
 ## Installer sur le téléphone (PWA)
@@ -72,7 +73,7 @@ al-qouran/
 
 ## Sources des données
 
-- Pages et lignes du mushaf, texte qpc_hafs, tajwid : API Quran.com v4.
+- Pages du mushaf et texte qpc_hafs affiché tel quel : API Quran.com v4.
 - Texte uthmani complet, traduction française de Muhammad Hamidullah,
   métadonnées juz'/hizb/pages : AlQuran Cloud.
 - Police du mushaf : KFGQPC HAFS Uthmanic Script, via le CDN de

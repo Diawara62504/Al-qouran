@@ -10,6 +10,8 @@ import { hizbInterval, juzInterval } from './logic.js';
 import { dueReviews, getState, saveState } from './state.js';
 
 const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let ctx = null; // { verses, chapters, meta, goToVerse }
 let currentPage = getState().page || 1;
@@ -43,7 +45,6 @@ $('#overlay-retry').onclick = init;
 function applySettings() {
   const state = getState();
   document.body.classList.toggle('night', state.night);
-  $('#toggle-tajwid').setAttribute('aria-pressed', String(Boolean(state.tajwid)));
   $('#toggle-night').setAttribute('aria-pressed', String(Boolean(state.night)));
   // Taille de l'écriture : variable CSS lue par la page du mushaf.
   const zoom = Math.min(1.5, Math.max(0.8, state.zoom || 1));
@@ -61,11 +62,6 @@ function updateHints() {
   $('#translation-hint').textContent = `page ${currentPage}`;
   $('#bookmark-hint').textContent = `page ${currentPage}`;
 }
-$('#toggle-tajwid').onclick = () => {
-  saveState({ tajwid: !getState().tajwid });
-  applySettings();
-  showPage(currentPage);
-};
 $('#toggle-night').onclick = () => {
   saveState({ night: !getState().night });
   applySettings();
@@ -159,7 +155,6 @@ async function showPage(page) {
   try {
     const pageVerses = await loadPage(currentPage);
     const info = renderPage(pageEl, pageVerses, ctx.chapters, {
-      tajwid: getState().tajwid,
       onWord: openSimilar,
     });
     $('#page-info').innerHTML =
@@ -264,8 +259,8 @@ function renderSearch(el) {
       const v = ctx.verses[idx];
       return `<div class="card">
         <div class="ref">${ctx.chapters[v.s - 1].name} ${v.s}:${v.a} · page ${v.page}</div>
-        <div class="ar-text">${v.text}</div>
-        <p class="fr-text">${v.fr}</p>
+        <div class="ar-text">${esc(v.text)}</div>
+        <p class="fr-text">${esc(v.fr)}</p>
         <div class="btn-row"><button class="btn secondary" data-goto="${idx}">Aller au verset</button></div>
       </div>`;
     }).join('') || (input.value.trim() ? '<p>Aucun résultat.</p>' : '');
@@ -283,8 +278,8 @@ function renderTranslation(el) {
     ${verses.map((v) => `
       <div class="card">
         <div class="ref">${ctx.chapters[v.s - 1].name} ${v.s}:${v.a}</div>
-        <div class="ar-text">${v.text}</div>
-        <p class="fr-text">${v.fr}</p>
+        <div class="ar-text">${esc(v.text)}</div>
+        <p class="fr-text">${esc(v.fr)}</p>
       </div>`).join('')}`;
 }
 

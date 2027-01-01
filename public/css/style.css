@@ -123,8 +123,7 @@ main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
    n'existe qu'en une graisse, et la fausse graisse (font-weight)
    bave sur les diacritiques. Un fin contour proportionnel à la taille
    (em) donne le trait plein et noir de la référence, net à toute
-   taille et au zoom. Posé sur chaque élément pour que currentColor
-   suive la couleur de chaque fragment de tajwid. */
+   taille et au zoom. */
 #page, #page * {
   -webkit-text-stroke: 0.016em currentColor;
 }
@@ -212,18 +211,6 @@ body.night .ayah-end {
 }
 #page-info .ar { font-family: 'UthmanicHafs', serif; font-size: 19px; }
 #page-info .pageno { font-weight: 700; font-size: 18px; }
-
-/* Couleurs de tajwid (classes de l'API Quran.com), seulement si activées */
-.tj-ham_wasl, .tj-slnt, .tj-laam_shamsiyah { color: #9e9e9e; }
-.tj-madda_normal { color: #e53935; }
-.tj-madda_permissible, .tj-madda_obligatory, .tj-madda_obligatory_mottasel,
-.tj-madda_obligatory_monfasel { color: #c62828; }
-.tj-madda_necessary { color: #8e0000; }
-.tj-ghunnah, .tj-idgham_ghunnah, .tj-idgham_shafawi { color: #ef6c00; }
-.tj-ikhafa, .tj-ikhafa_shafawi { color: #2e7d32; }
-.tj-idgham_wo_ghunnah, .tj-idgham_mutajanisayn, .tj-idgham_mutaqaribayn { color: #1565c0; }
-.tj-iqlab { color: #6a1b9a; }
-.tj-qalaqah { color: #00838f; }
 
 /* --- Menu burger : tiroir noir depuis la droite, comme la maquette --- */
 #drawer-backdrop, #similar-backdrop {

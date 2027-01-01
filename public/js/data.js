@@ -89,26 +89,13 @@ export async function loadQuran(onProgress = () => {}) {
   return { verses, chapters, meta: meta.data };
 }
 
-// Une page du mushaf : versets avec mots, numéro de ligne, texte qpc_hafs et tajwid.
+// Une page du mushaf : versets avec mots, texte qpc_hafs tel quel.
 export async function loadPage(page) {
   const url = `${API_QURAN_COM}/verses/by_page/${page}`
-    + '?words=true&word_fields=text_qpc_hafs,line_number,char_type_name,text_uthmani_tajweed'
+    + '?words=true&word_fields=text_qpc_hafs,line_number,char_type_name'
     + '&fields=page_number,juz_number,hizb_number&per_page=50';
-  const json = await fetchJsonCached(`page-${page}`, url);
+  const json = await fetchJsonCached(`page-v15-${page}`, url);
   return json.verses;
-}
-
-// Texte d'un verset avec balises de tajwid (pour la correction d'interrogation).
-export async function loadVerseTajweed(surah, ayah) {
-  try {
-    const json = await fetchJsonCached(
-      `tajweed-${surah}-${ayah}`,
-      `${API_QURAN_COM}/verses/by_key/${surah}:${ayah}?fields=text_uthmani_tajweed`,
-    );
-    return json.verse.text_uthmani_tajweed || null;
-  } catch {
-    return null; // sans connexion : on affichera le texte simple
-  }
 }
 
 // Audio de référence d'un verset (récitation d'Alafasy, CDN islamic.network).

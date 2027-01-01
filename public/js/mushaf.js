@@ -1,72 +1,11 @@
 // Rendu d'une page du mushaf : flux continu justifié pleine largeur,
-// couleurs de tajwid, médaillons de fin de verset, en-têtes de sourate.
+// médaillons de fin de verset, en-têtes de sourate.
+// Le texte affiché est EXACTEMENT text_qpc_hafs de l'API Quran.com :
+// aucun découpage, aucune recoloration, aucun caractère inséré.
+// Seules frontières : les espaces entre mots (span par mot, pour le
+// double-clic), l'intérieur de chaque mot n'est jamais touché.
 
 import { BASMALA, arabicNumber } from './logic.js';
-
-const ZWJ = '‍'; // liant invisible : garde les ligatures malgré les couleurs
-
-function escapeHtml(s) {
-  return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-
-// Transforme le texte tajwid de l'API (<rule class=...>) en fragments colorés.
-// Le liant invisible (ZWJ) n'est posé qu'aux frontières INTERNES du mot :
-// en début ou fin de mot, il forcerait une forme liée vers le vide et
-// déformerait la première/dernière lettre. À l'intérieur, il garde
-// l'attache entre lettres malgré le changement de couleur.
-//
-// Exception lam-alif (لا، لآ، لأ، لإ) : c'est UN seul glyphe du mushaf.
-// Si une règle coupe entre le ل et le ا (ex. إِلَّآ : la madda colore
-// َآ seule), le navigateur façonne deux glyphes séparés et décalés,
-// le ZWJ ne suffit pas. On donne donc toute la ligature — ل, ses signes,
-// ا et ses signes — à un seul fragment, de la couleur de la règle qui
-// touche le ا (sinon celle du ل) : la ligature reste liée et colorée.
-const LAM = 'ل';
-const ALEFS = new Set(['ا', 'آ', 'أ', 'إ', 'ٱ']); // ا آ أ إ ٱ
-const isMark = (ch) => /[\u064b-\u0655\u0670\u06d6-\u06ed]/.test(ch);
-
-export function tajweedHtml(text) {
-  if (!text) return '';
-  // Caractère par caractère, avec la classe de règle qui le colore.
-  const chars = [];
-  const stack = [];
-  for (const part of text.split(/(<rule class=[a-z_-]+>|<\/rule>)/g).filter(Boolean)) {
-    const open = part.match(/^<rule class=([a-z_-]+)>$/);
-    if (open) { stack.push(open[1]); continue; }
-    if (part === '</rule>') { stack.pop(); continue; }
-    for (const ch of part) chars.push({ ch, cls: stack[stack.length - 1] || null });
-  }
-  // Ligatures lam-alif : une seule couleur pour tout le glyphe.
-  for (let i = 0; i < chars.length; i++) {
-    if (chars[i].ch !== LAM) continue;
-    let j = i + 1;
-    while (j < chars.length && isMark(chars[j].ch)) j++;
-    if (j >= chars.length || !ALEFS.has(chars[j].ch)) continue;
-    let end = j + 1;
-    while (end < chars.length && isMark(chars[end].ch)) end++;
-    const cls = chars[j].cls || chars[i].cls;
-    for (let k = i; k < end; k++) chars[k].cls = cls;
-    i = end - 1;
-  }
-  // Regroupe les caractères voisins de même couleur en fragments.
-  let html = '';
-  let run = null;
-  const flush = (nextCh) => {
-    if (!run) return;
-    const body = escapeHtml(run.text);
-    html += run.cls ? `<span class="tj-${run.cls}">${body}</span>` : body;
-    // Liant seulement entre deux lettres du même mot, jamais
-    // contre une espace (il déformerait la lettre voisine).
-    if (nextCh && nextCh !== ' ' && !run.text.endsWith(' ')) html += ZWJ;
-    run = null;
-  };
-  for (const { ch, cls } of chars) {
-    if (run && run.cls === cls) run.text += ch;
-    else { flush(ch); run = { cls, text: ch }; }
-  }
-  flush(null);
-  return html;
-}
 
 // Construit la page en FLUX CONTINU : mêmes versets par page que le
 // mushaf de Médine (pagination et navigation inchangées), mais à
@@ -75,7 +14,7 @@ export function tajweedHtml(text) {
 // l'imprimé causait les espacements ; ce qui compte est le texte
 // présenté comme dans le mushaf, lettres bien enchaînées.
 // pageVerses : réponse Quran.com ; chapters : liste des sourates.
-export function renderPage(container, pageVerses, chapters, { tajwid, onWord }) {
+export function renderPage(container, pageVerses, chapters, { onWord }) {
   container.innerHTML = '';
   container.classList.remove('sparse', 'measuring');
   delete container.dataset.rows;
@@ -122,9 +61,7 @@ export function renderPage(container, pageVerses, chapters, { tajwid, onWord }) 
         span.dataset.a = a;
         span.dataset.pos = word.position;
         span.dataset.word = word.text_qpc_hafs;
-        span.innerHTML = tajwid && word.text_uthmani_tajweed
-          ? tajweedHtml(word.text_uthmani_tajweed)
-          : escapeHtml(word.text_qpc_hafs);
+        span.textContent = word.text_qpc_hafs; // texte API tel quel
       }
       flow.appendChild(span);
     }

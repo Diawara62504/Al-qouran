@@ -4,8 +4,7 @@ import {
   ALIASES, JUZ_NAMES, hizbInterval, hizbsOfJuz,
   juzInterval, normalizeName, pageInterval, surahInterval,
 } from './logic.js';
-import { loadVerseTajweed, verseAudioUrl } from './data.js';
-import { tajweedHtml } from './mushaf.js';
+import { verseAudioUrl } from './data.js';
 import {
   dueReviews, getState, markLearned, saveState, scheduleReview,
 } from './state.js';
@@ -435,21 +434,18 @@ function startSession(el, ctx, { promptIdx, targetIdxs, onDone }) {
     if (recorder && recorder.state !== 'inactive') recorder.stop();
   }
 
-  async function showAnswer() {
+  function showAnswer() {
     if (answerShown) return;
     answerShown = true;
     el.querySelector('#reveal-btn').disabled = true;
     const box = el.querySelector('#session-answer');
-    // Réponse : texte des versets qui suivent, tajwid coloré,
-    // audio de référence Alafasy verset par verset.
-    const answerHtml = await Promise.all(targets.map(async (v) => {
-      const tajweed = await loadVerseTajweed(v.s, v.a);
-      return `<div class="sim-item">
+    // Réponse : simplement la suite des versets en arabe, texte
+    // uthmani tel quel, audio de référence Alafasy verset par verset.
+    const answerHtml = targets.map((v) => `<div class="sim-item">
         <div class="meta"><span class="ref">${ctx.chapters[v.s - 1].name} ${refOf(v)}</span>
         <button class="btn secondary" data-ref-audio="${v.global}">Écouter</button></div>
-        <div class="ar-text">${tajweed ? tajweedHtml(tajweed) : esc(v.text)}</div>
-      </div>`;
-    }));
+        <div class="ar-text">${esc(v.text)}</div>
+      </div>`);
     box.innerHTML = `
       <h3>Réponse</h3>
       ${answerHtml.join('')}

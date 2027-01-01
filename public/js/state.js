@@ -6,7 +6,6 @@ const KEY = 'al-qouran-state-v1';
 const defaults = {
   page: 1,
   bookmark: null, // page du signet
-  tajwid: true, // couleurs de tajwid sur la page
   night: false,
   zoom: 1, // taille de l'écriture : 0.8 à 1.5, par pas de 0.1
   level: null, // { type, label, startIdx, endIdx, startRef, endRef, startPage, endPage }
