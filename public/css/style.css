@@ -64,7 +64,9 @@ svg { width: 22px; height: 22px; flex: 0 0 auto; display: block; }
   padding: 4px 8px;
   background: var(--bar); color: var(--bar-ink);
   flex: 0 0 auto;
-  min-height: 52px;
+  height: 52px;
+  /* Lecture immersive : la barre glisse hors écran (voir body.bars-hidden). */
+  transition: margin-top 0.3s ease, opacity 0.25s ease;
 }
 .topbar-left { display: flex; align-items: center; gap: 2px; }
 #topbar button {
@@ -199,7 +201,20 @@ body.night .ayah-end {
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: var(--bar); color: var(--bar-ink);
   font-size: 16px;
-  min-height: 52px;
+  height: calc(52px + env(safe-area-inset-bottom));
+  transition: margin-bottom 0.3s ease, opacity 0.25s ease;
+}
+/* Lecture immersive : un toucher simple sur la page masque les deux
+   barres (la page prend alors toute la hauteur), un autre les ramène. */
+body.bars-hidden #topbar {
+  margin-top: -52px; opacity: 0; pointer-events: none;
+}
+body.bars-hidden #page-nav {
+  margin-bottom: calc(-52px - env(safe-area-inset-bottom));
+  opacity: 0; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #topbar, #page-nav { transition: none; }
 }
 #page-nav button {
   background: none; border: none; color: var(--bar-ink);

@@ -1,12 +1,12 @@
 // Service worker : cache de l'app et des données, pour relire hors ligne.
 // Les données du Coran sont aussi en cache dans IndexedDB (voir js/data.js).
 
-const CACHE = 'al-qouran-v16';
+const CACHE = 'al-qouran-v17';
 const APP_SHELL = [
   './',
   'index.html',
-  'css/style.css?v=16',
-  'js/app.js?v=16',
+  'css/style.css?v=17',
+  'js/app.js?v=17',
   'js/data.js',
   'js/logic.js',
   'js/mushaf.js',

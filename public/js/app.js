@@ -117,6 +117,7 @@ function showView(name) {
   }
   mushaf.hidden = true;
   panel.hidden = false;
+  setBarsHidden(false); // hors lecture, les barres restent affichées
   panel.scrollTop = 0;
   if (!ctx) return;
   if (name === 'index') renderIndex(panel);
@@ -169,6 +170,52 @@ $('#next-page').onclick = () => showPage(currentPage + 1);
 $('#prev-page').onclick = () => showPage(currentPage - 1);
 attachSwipe($('#page-wrap'), () => showPage(currentPage + 1), () => showPage(currentPage - 1));
 window.addEventListener('resize', () => fitPage($('#page')));
+
+// --- Lecture immersive : toucher simple sur la page = barres masquées
+// ou affichées. Le basculement attend 400 ms (la fenêtre du double-
+// toucher des semblables) : un second toucher dans ce délai l'annule,
+// donc le double-clic sur un mot ouvre les semblables sans basculer.
+// Un geste déplacé (défilement, balayage de page) ou long ne bascule pas.
+function setBarsHidden(hidden) {
+  document.body.classList.toggle('bars-hidden', hidden);
+  for (const bar of [$('#topbar'), $('#page-nav')]) {
+    bar.setAttribute('aria-hidden', String(hidden));
+    if ('inert' in bar) bar.inert = hidden;
+  }
+}
+{
+  const wrap = $('#page-wrap');
+  let timer = null;
+  let down = null;      // { x, y, t, scrollTop, scrollLeft } au toucher
+  let moved = false;    // geste déplacé : défilement ou balayage
+  wrap.addEventListener('pointerdown', (e) => {
+    down = {
+      x: e.clientX, y: e.clientY, t: Date.now(),
+      scrollTop: wrap.scrollTop, scrollLeft: wrap.scrollLeft,
+    };
+    moved = false;
+  }, { passive: true });
+  wrap.addEventListener('pointermove', (e) => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) moved = true;
+  }, { passive: true });
+  wrap.addEventListener('click', (e) => {
+    // Second toucher rapide : c'est un double-toucher (semblables),
+    // on annule le basculement en attente et on ne programme rien.
+    if (timer) { clearTimeout(timer); timer = null; return; }
+    if (moved || !down) return;
+    if (Date.now() - down.t > 500) return; // appui long
+    if (wrap.scrollTop !== down.scrollTop || wrap.scrollLeft !== down.scrollLeft) return;
+    if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+    timer = setTimeout(() => {
+      timer = null;
+      // Pas de basculement si un menu/panneau s'est ouvert entre-temps.
+      if ($('#drawer').classList.contains('open')) return;
+      if (!$('#similar-panel').hidden || !$('#overlay').hidden) return;
+      if ($('#view-mushaf').hidden) return;
+      setBarsHidden(!document.body.classList.contains('bars-hidden'));
+    }, 400);
+  });
+}
 
 // Aller à un verset depuis le panneau des semblables, avec retour possible.
 function goToVerse(idx) {
