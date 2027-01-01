@@ -1,5 +1,5 @@
 {
-  "background_color": "#0d1512",
+  "background_color": "#000000",
   "description": "Mushaf de Médine, versets semblables, mémorisation et interrogations.",
   "dir": "ltr",
   "display": "standalone",
@@ -15,12 +15,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "lang": "fr",
@@ -28,5 +22,5 @@
   "scope": "./",
   "short_name": "Al Qouran",
   "start_url": "./index.html",
-  "theme_color": "#0a0a0a"
+  "theme_color": "#000000"
 }
